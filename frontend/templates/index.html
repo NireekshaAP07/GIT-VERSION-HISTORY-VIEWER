@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Git Version History Viewer</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar Navigation -->
+    <aside id="sidebar" class="sidebar" aria-label="Repository navigation">
+      <div class="sidebar-header">
+        <div class="brand">
+          <span class="brand-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="18" cy="18" r="3"></circle>
+              <circle cx="6" cy="6" r="3"></circle>
+              <path d="M6 21V9a9 9 0 0 0 9 9"></path>
+            </svg>
+          </span>
+          <div>
+            <h1 class="brand-title">Git Viewer</h1>
+            <p class="brand-subtitle">Version History Explorer</p>
+          </div>
+        </div>
+        <button id="closeSidebarBtn" class="icon-btn mobile-only" type="button" aria-label="Close sidebar">
+          &times;
+        </button>
+      </div>
+
+      <!-- Repository Summary Card -->
+      <section id="repoInfoCard" class="sidebar-section repo-card hidden">
+        <div class="section-label">Repository</div>
+        <div class="repo-name" id="repoName">—</div>
+        <div class="repo-path" id="repoPathText" title="">—</div>
+        <div class="repo-meta-row">
+          <span class="badge badge-accent" id="activeBranchBadge">
+            <span class="dot"></span>
+            <span id="activeBranchName">—</span>
+          </span>
+          <span class="badge badge-muted" id="commitCountBadge">0 commits</span>
+        </div>
+      </section>
+
+      <!-- Navigation Links -->
+      <nav class="sidebar-section">
+        <div class="section-label">Navigation</div>
+        <button class="nav-item active" type="button" data-view="commits" id="navCommits">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="4"></circle>
+            <line x1="1.05" y1="12" x2="7" y2="12"></line>
+            <line x1="17.01" y1="12" x2="22.96" y2="12"></line>
+          </svg>
+          <span>Commit History</span>
+        </button>
+        <button class="nav-item" type="button" data-view="branches" id="navBranches">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="6" y1="3" x2="6" y2="15"></line>
+            <circle cx="18" cy="6" r="3"></circle>
+            <circle cx="6" cy="18" r="3"></circle>
+            <path d="M18 9a9 9 0 0 1-9 9"></path>
+          </svg>
+          <span>Local Branches</span>
+          <span class="nav-count" id="branchCountNav">0</span>
+        </button>
+      </nav>
+
+      <!-- Local Branches List -->
+      <section class="sidebar-section branches-sidebar-section">
+        <div class="section-label">Local Branches</div>
+        <div id="sidebarBranchList" class="branch-list">
+          <p class="muted-empty">Load a repository to view branches.</p>
+        </div>
+      </section>
+    </aside>
+
+    <!-- Mobile Backdrop -->
+    <div id="sidebarBackdrop" class="sidebar-backdrop hidden"></div>
+
+    <!-- Main Content Area -->
+    <div class="main-wrapper">
+      <!-- Top Bar -->
+      <header class="topbar">
+        <button id="openSidebarBtn" class="icon-btn mobile-only" type="button" aria-label="Open menu">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="3" y1="6" x2="21" y2="6"></line>
+            <line x1="3" y1="12" x2="21" y2="12"></line>
+            <line x1="3" y1="18" x2="21" y2="18"></line>
+          </svg>
+        </button>
+
+        <form id="repoForm" class="repo-form" novalidate>
+          <div class="input-group">
+            <span class="input-icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+              </svg>
+            </span>
+            <input
+              type="text"
+              id="repoPathInput"
+              class="repo-input"
+              placeholder="Enter local Git repository path (e.g. C:\Projects\my-repo or /home/user/my-repo)"
+              autocomplete="off"
+              spellcheck="false"
+              required
+            />
+          </div>
+          <button type="submit" id="loadRepoBtn" class="btn-primary">
+            <span class="btn-text">Load Repository</span>
+            <span class="spinner hidden" id="loadBtnSpinner" aria-hidden="true"></span>
+          </button>
+        </form>
+      </header>
+
+      <!-- Error Banner -->
+      <div id="errorBanner" class="alert-banner alert-error hidden" role="alert">
+        <span class="alert-icon" aria-hidden="true">!</span>
+        <span id="errorMessage">An error occurred.</span>
+        <button type="button" id="dismissErrorBtn" class="alert-close" aria-label="Dismiss error">&times;</button>
+      </div>
+
+      <!-- Main Workspace -->
+      <main class="main-content">
+        <!-- Initial Empty State -->
+        <section id="welcomeState" class="empty-state-card">
+          <div class="empty-icon" aria-hidden="true">
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <circle cx="18" cy="18" r="3"></circle>
+              <circle cx="6" cy="6" r="3"></circle>
+              <path d="M13 6h3a2 2 0 0 1 2 2v7"></path>
+              <line x1="6" y1="9" x2="6" y2="21"></line>
+            </svg>
+          </div>
+          <h2>Explore a Local Git Repository</h2>
+          <p>
+            Enter the full path to a local Git repository above to inspect its branches,
+            browse commits in reverse chronological order, and review file diffs.
+          </p>
+        </section>
+
+        <!-- Loading Indicator -->
+        <section id="loadingState" class="loading-state hidden" aria-live="polite">
+          <div class="loader-ring"></div>
+          <p id="loadingText">Reading repository history...</p>
+        </section>
+
+        <!-- Commits & Details Dashboard -->
+        <section id="commitsView" class="dashboard-grid hidden">
+          <!-- Commit History Column -->
+          <div class="panel commit-list-panel">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-title">Commit History</h2>
+                <p class="panel-subtitle" id="commitsSubtitle">Showing commits</p>
+              </div>
+              <span class="badge badge-muted" id="visibleCommitsBadge">0</span>
+            </div>
+
+            <div id="commitEmptyState" class="inner-empty hidden">
+              <p>No commits found in this repository yet.</p>
+            </div>
+
+            <div id="commitList" class="commit-list" role="list"></div>
+          </div>
+
+          <!-- Commit Details & Diff Viewer Column -->
+          <div class="panel detail-panel" id="detailPanel">
+            <div id="detailPlaceholder" class="inner-empty detail-placeholder">
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+                <line x1="16" y1="13" x2="8" y2="13"></line>
+                <line x1="16" y1="17" x2="8" y2="17"></line>
+              </svg>
+              <p>Select a commit from the list to inspect metadata, changed files, and diffs.</p>
+            </div>
+
+            <div id="detailLoading" class="loading-state inner-loading hidden">
+              <div class="loader-ring"></div>
+              <p>Loading commit details...</p>
+            </div>
+
+            <div id="detailContent" class="detail-content hidden">
+              <div class="detail-header">
+                <div class="detail-title-row">
+                  <h3 id="detailMessage" class="detail-message">—</h3>
+                  <button type="button" id="closeDetailBtn" class="icon-btn mobile-only" aria-label="Close details">&times;</button>
+                </div>
+                <p id="detailBody" class="detail-body hidden"></p>
+
+                <div class="metadata-grid">
+                  <div class="meta-item">
+                    <span class="meta-label">Commit</span>
+                    <span class="meta-value mono" id="detailHash">—</span>
+                  </div>
+                  <div class="meta-item">
+                    <span class="meta-label">Author</span>
+                    <span class="meta-value" id="detailAuthor">—</span>
+                  </div>
+                  <div class="meta-item">
+                    <span class="meta-label">Date</span>
+                    <span class="meta-value" id="detailDate">—</span>
+                  </div>
+                  <div class="meta-item">
+                    <span class="meta-label">Parents</span>
+                    <span class="meta-value mono" id="detailParents">Root commit</span>
+                  </div>
+                </div>
+
+                <div class="diff-summary-bar">
+                  <span id="summaryFiles" class="badge badge-muted">0 files changed</span>
+                  <span id="summaryAdd" class="badge badge-add">+0</span>
+                  <span id="summaryDel" class="badge badge-del">-0</span>
+                </div>
+              </div>
+
+              <!-- Changed Files List -->
+              <div class="changed-files-section">
+                <h4 class="sub-heading">Changed Files</h4>
+                <div id="changedFilesList" class="changed-files-list"></div>
+              </div>
+
+              <!-- Git Diff Viewer -->
+              <div class="diff-viewer-section">
+                <h4 class="sub-heading">Diff Viewer</h4>
+                <div id="diffTruncatedNotice" class="alert-banner alert-info hidden">
+                  Diff output was truncated for display performance.
+                </div>
+                <div id="diffContainer" class="diff-container"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Dedicated Local Branches View -->
+        <section id="branchesView" class="panel branches-view-panel hidden">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Local Branches</h2>
+              <p class="panel-subtitle">Click any branch to view its commit history</p>
+            </div>
+            <span class="badge badge-muted" id="branchesViewCount">0 branches</span>
+          </div>
+          <div id="branchesTableContainer" class="branches-grid"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
